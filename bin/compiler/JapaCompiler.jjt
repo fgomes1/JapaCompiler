@@ -1,0 +1,224 @@
+/**
+ * JavaCC template file created by SF JavaCC plugin 1.5.28+ wizard for JavaCC 1.5.0+
+ */
+options
+{
+  static = true;
+}
+
+PARSER_BEGIN(JapaCompiler)
+package compiler;
+import recovery.*;
+
+public class JapaCompiler
+{
+  public static void main(String args []) throws ParseException
+  {
+    JapaCompiler parser = new JapaCompiler(System.in);
+    while (true)
+    {
+      System.out.println("mochi mochi");
+      System.out.print("Digita um código :");
+      try
+      {
+        SimpleNode no = JapaCompiler.main();
+        no.dump("  ");
+      }
+      catch (Exception e)
+      {
+        System.out.println("NOK.");
+        System.out.println(e.getMessage());
+        JapaCompiler.ReInit(System.in);
+      }
+      catch (Error e)
+      {
+        System.out.println("Oops.");
+        System.out.println(e.getMessage());
+        break;
+      }
+    }
+  }
+  static public String im(int x)
+  {
+    int k;
+	String s;
+    s = tokenImage[x];
+    k = s.lastIndexOf("\"");
+    try {
+      s = s.substring(1,k);
+    }
+   catch (StringIndexOutOfBoundsException e)
+	   {}
+   return s;
+  }
+	
+  static Token lastError = null;
+  static boolean eof;    // variável que indica se EOF foi alcançado
+	
+  // o método abaixo consome tokens até alcançar um que pertença ao conjunto
+  // de sincronização
+  static void consumeUntil(RecoverySet g,
+	                 ParseException e,
+	                 String met) throws ParseEOFException,
+	                                    ParseException
+  {
+	Token tok;
+	System.out.println();
+	System.out.println("*** " + met + " ***");
+	System.out.println("     Conjunto de sincronização: " + g);
+		
+	if (g == null) throw e; // se o conjunto é null, propaga a exceção
+	
+	tok = getToken(1); // pega token corrente
+	while ( ! eof )	{ // se não chegou ao fim do arquivo
+	  if ( g.contains(tok.kind)) {//achou um token no conjunto
+	    System.out.println("     Encontrado token de sincronização: " + 
+	                       im(tok.kind));
+	    break;
+	  }
+	  System.out.println("     Ignorando o token: " + im(tok.kind));
+	  getNextToken();     // pega próximo token       
+      tok = getToken(1);
+	  if (tok.kind == EOF && ! g.contains(EOF) ) // fim da entrada?   
+	      eof = true;
+	}
+    if ( tok != lastError)  {
+	  System.out.println(e.getMessage());
+	  lastError = tok;
+	   
+	}
+	if ( eof )
+	  throw new ParseEOFException("Encontrei EOF onde não deveria.");
+  }
+}
+
+
+
+PARSER_END(JapaCompiler)
+
+SKIP :
+{
+  " "
+| "\r"
+| "\t"
+| "\n"
+}
+
+
+
+TOKEN : /* PRINCIPAIS */
+{
+  < INICIOPROG : "ohayo"  >
+| < ABREBLOCO  : "<"      >
+| < FECHABLOCO : ">"      >
+| < JUTSU      : "jutsu"  >
+| < TIPOCHAR   : "char"   >
+| < TIPOINT    : "int"    >
+| < TIPOFLOAT  : "float"  >
+| < FIMINSTRUC : "."      >
+| < CHAKRA     : "chakra" >
+| < ABREPARENT : "{"      >
+| < FECHAPARENT: "}"      >
+| < ATRIBUICAO : "->"     >
+| < OPMAIOR    : ">>"     >
+| < OPMENOR    : "<<"     >
+| < OPDIF      : "!="     >
+| < OPIGUAL    : "=="     >
+| < OPINC      : "++"     >
+| < OPDEC      : "--"     >
+| < IDENT      : ["a"-"z"]  (["a"-"z"] | < DIGITO >)*> 
+}
+
+
+/*<REPETICONT> ::= chakra { <TIPOINT> <IDENT> -> <CONSTANT>. <CONDI>. <INCDEC> }
+<CONDI> ::= <TERMO> <OPERADORlOG> <TERMO>
+<TERMO> ::= <IDENT> | <CONSTANT>
+<OPERADORLOG> ::= >> | << | != | ==
+<INCDEC> ::=  ++ | --*/
+
+
+TOKEN :
+{
+  < CONSTANT : (< DIGITO >)+ >
+| < #DIGITO : [ "0"-"9" ] >
+}
+
+SimpleNode main() :
+{RecoverySet recMain = First.main;}
+{
+	try {
+	  inicioProg() abreBloco() (declVar() |repeticont())* fechaBloco()
+	} catch (ParseException e) {
+	  consumeUntil(recMain, e, "main");
+	}
+	{
+	  return jjtThis;
+	}
+}
+
+void declVar() :/*<DECLVAR> ::= jutsu (char | int | float) <IDENT> .*/
+{RecoverySet recVar = First.declVar;}
+{
+  try { 
+    < JUTSU > tipoDado() < IDENT >
+    < FIMINSTRUC >
+  } catch (ParseException e) {
+	consumeUntil(recVar, e, "Declaração Variável");
+  } 
+}
+
+void tipoDado() :
+{}
+{
+	(< TIPOCHAR > | < TIPOFLOAT > | < TIPOINT >)
+}
+
+void termo() :
+{}
+{
+	(< IDENT > | < CONSTANT > )
+}
+
+void operadorLog() :
+{}
+{
+	(< OPMAIOR >  | < OPMENOR > | < OPDIF > < OPIGUAL >)
+}
+
+void incDec() :
+{}
+{
+	(< OPINC >   | < OPDEC > )
+}
+
+void condi() :
+{}
+{
+	termo() operadorLog() termo() 
+}
+
+void repeticont() :
+{}
+{
+	< CHAKRA > < ABREPARENT > < TIPOINT > < IDENT >
+	< ATRIBUICAO > < CONSTANT > < FIMINSTRUC > condi()
+	< FIMINSTRUC > incDec()   < FECHAPARENT > 
+}
+
+void inicioProg () :
+{}
+{ 
+	< INICIOPROG >
+}
+
+void abreBloco () :
+{}
+{
+  < ABREBLOCO >
+}
+
+void fechaBloco () :
+{}
+{
+  < FECHABLOCO >
+}
